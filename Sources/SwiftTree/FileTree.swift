@@ -7,7 +7,11 @@ import SwiftUI
 @MainActor @Observable
 public final class FileTree {
   public let root: URL
-  public let options: FileTreeOptions
+  /// Settable on a live tree; rows redraw and open folders stay open. Display options
+  /// (colors, fonts, decorations, indent guides, sort order, branch labels) apply at once.
+  /// `detectGit`, `canHaveMultipleGitRepositories` and `useDevIcons` are read only at init;
+  /// `showHiddenFiles` and `theme` seed the tree's own properties of those names.
+  public var options: FileTreeOptions
   /// Dot-named entries. Toggling re-filters what is already loaded; expansion is untouched.
   public var showHiddenFiles: Bool
   /// Light or dark rendering of the tree. Starts as `options.theme`; changing it

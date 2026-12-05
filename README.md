@@ -140,6 +140,7 @@ FileTree(root: URL,
 |---------------|--------|
 | `showHiddenFiles` | Show or hide dot-named entries. Open folders stay open. |
 | `theme` | Re-theme the tree. Open folders and the selection stay. |
+| `options` | Replace the options: colors, fonts, decorations, indent guides, sort order and branch labels apply at once; open folders and the selection stay. `detectGit`, `canHaveMultipleGitRepositories` and `useDevIcons` only take effect at init. |
 | `selection` | The highlighted row. A left click sets it; setting it yourself calls no handler and toggles nothing. |
 | `inlineEdit` | `.rename(url)` or `.create(in: folder, isDirectory:)`: draw the view's `inlineEditor` for that row (see [Naming rows inline](#naming-rows-inline)). `nil` closes it. |
 | `setExpanded(url, Bool)` | Open or close a folder. The root starts open. |

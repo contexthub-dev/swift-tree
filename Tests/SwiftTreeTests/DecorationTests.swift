@@ -109,6 +109,20 @@ struct DecorationTests {
     #expect(tree.decoration(of: root) == "main")
   }
 
+  @Test func optionsChangeOnALiveTreeKeepsExpansionAndSelection() async {
+    let tree = await tree()
+    tree.setExpanded(root.child("plain"), true)
+    tree.selection = root.child("a.txt")
+    var options = tree.options
+    options.decorationMode = .gitBranch
+    options.colors = StatusColors(all: .red)
+    tree.options = options
+    #expect(await eventually { tree.decoration(of: nested) == "feat" })
+    #expect(tree.options.colors.modified == .red)
+    #expect(tree.isExpanded(root.child("plain")))
+    #expect(tree.selection == root.child("a.txt"))
+  }
+
   @Test func colorOverrideOrDefault() {
     var options = FileTreeOptions()
     options.decorationColors = ["main": .green]
