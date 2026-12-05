@@ -23,7 +23,7 @@ callbacks on the right.
 ## Install
 
 ```swift
-.package(url: "https://github.com/contexthub-dev/swift-tree.git", from: "0.5.0")
+.package(url: "https://github.com/contexthub-dev/swift-tree.git", from: "0.7.0")
 ```
 
 and add `"SwiftTree"` to your target's dependencies.
