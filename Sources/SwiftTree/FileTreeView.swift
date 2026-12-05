@@ -62,7 +62,19 @@ public struct FileTreeView<RightClickMenu: View, InlineEditor: View>: View {
             }
           }
           .padding(.vertical, 4)
+          .background {
+            GeometryReader { content in
+              Color.clear.preference(
+                key: ScrollMetricsKey.self,
+                value: ScrollMetrics(
+                  offset: -content.frame(in: .named(ScrollMetrics.space)).minY,
+                  content: content.size.height))
+            }
+          }
         }
+        .coordinateSpace(.named(ScrollMetrics.space))
+        .scrollIndicators(tree.options.scrollIndicatorHideDelay == nil ? .automatic : .never)
+        .modifier(ThinScrollIndicator(hideDelay: tree.options.scrollIndicatorHideDelay))
         // Painted, so the chosen theme holds even when the host's appearance differs.
         .background(.background)
         // `initial`: a reveal made while no tree was on screen applies when it appears.

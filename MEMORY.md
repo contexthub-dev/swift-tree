@@ -56,6 +56,12 @@ Repo-specific facts. One per line, terse.
 - `resolvingSymlinksInPath()` STRIPS `/private` (gives `/var/…`), unlike `realpath(3)`. Tests that compare against FSEvents paths must use `realpath`.
 - `FakeWatcher.watched` holds the engine's git-dir watches too; pick the tree's watch by `first == root`.
 
+- (0.10.0) `scrollIndicatorHideDelay`: `.scrollIndicators(.never)` + `ThinScrollIndicator` overlay. The
+  offset comes from a `GeometryReader` preference in the named space `swift-tree.scroll` (macOS 14;
+  `onScrollGeometryChange` is 15). Only an offset change shows it, so a folder opening doesn't.
+  `onPreferenceChange`'s closure is nonisolated under Swift 6: wrap the body in
+  `MainActor.assumeIsolated`. Thumb math is `IndicatorThumb` (unit-tested).
+
 ## Testing seams
 - `FileTree(root:options:watcher:lister:git:onError:)` is the internal init: inject
   `FakeWatcher` (per-subscription `emit`), a fake `GitRunner`, or a counting lister.

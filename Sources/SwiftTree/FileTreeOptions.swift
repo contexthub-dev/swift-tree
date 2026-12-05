@@ -50,6 +50,10 @@ public struct FileTreeOptions: Sendable {
   public var hiddenDecorations: Set<String> = []
   /// Per-text pill color, matched exactly: `["main": .green]`. Others use `decorationColor`.
   public var decorationColors: [String: Color] = [:]
+  /// nil: the system scrollers. Otherwise the tree hides them and draws a thin
+  /// position indicator while scrolling, fading it this many seconds after the
+  /// last scroll. The indicator can't be dragged.
+  public var scrollIndicatorHideDelay: TimeInterval?
   public init() {}
 
   /// The override for `text`, else `decorationColor`.
