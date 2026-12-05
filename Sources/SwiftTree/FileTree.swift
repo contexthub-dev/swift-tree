@@ -343,6 +343,8 @@ public final class FileTree {
     for link in old.subtracting(followed) { forget(link) }
     for parent in Set(changed.map(\.parent)) where listings[parent] != nil { relist(parent) }
     listingVersion += 1
+    // ponytail: rapid successive changes may reach the engine out of order; serialize if hosts flip the set often.
+    if let engine { Task { [followed] in await engine.setFollowed(followed) } }
   }
 
   /// Drops a vanished folder and everything cached beneath it, so a folder

@@ -30,6 +30,9 @@ actor GitStatusEngine {
   private var repos: [URL: Repo] = [:]
   private var refreshing: Set<URL> = []
   private var queued: Set<URL> = []
+  /// Host-followed symlinks (tree spelling). Each is a nested-repo candidate, since git
+  /// lists a symlink as `name`, never `name/`.
+  private var followed: Set<URL> = []
   /// No usable git. Reported once; nothing runs again until `refreshAll()` (resume).
   private var unavailable = false
 
@@ -56,8 +59,36 @@ actor GitStatusEngine {
       return
     }
     unavailable = false
-    guard let top = await discover(treeRoot) else { return }
-    await refresh(top)
+    if let top = await discover(treeRoot) { await refresh(top) }
+    await refreshFollowed(followed)
+  }
+
+  /// Registers links that became followed and drops repos under links that stopped being.
+  func setFollowed(_ links: Set<URL>) async {
+    let changed = links.symmetricDifference(followed)
+    let removed = followed.subtracting(links)
+    followed = links
+    for root in repos.keys where removed.contains(where: { $0.encloses(root) }) {
+      repos[root]?.watch?.cancel()
+      repos[root] = nil
+    }
+    await refreshFollowed(changed)
+  }
+
+  /// Refreshes the repo around each link, whose load registers it (or, once unfollowed,
+  /// takes back its entry). A link in no repo is registered on its own.
+  private func refreshFollowed(_ links: Set<URL>) async {
+    guard !unavailable else { return }
+    var dirty: Set<URL> = []
+    for link in links {
+      if let around = deepestRepo(holding: link.parent) {
+        dirty.insert(around)
+      } else if followed.contains(link), hasGit(link), await discover(link) == link {
+        dirty.insert(link)
+      }
+    }
+    for root in dirty { await refresh(root) }
+    if dirty.isEmpty, !links.isEmpty { await publish(merged()) }
   }
 
   /// Also retries git from scratch if it was unavailable.
@@ -136,7 +167,9 @@ actor GitStatusEngine {
     var entries = status.entries
     if nested {
       // A clean submodule never shows up in status, so `.gitmodules` is asked too.
-      for path in status.nestedRepoCandidates + submodules {
+      let links = followed.filter { root.encloses($0) && $0 != root }
+        .map { String($0.path.dropFirst(root.path.count + 1)) }
+      for path in status.nestedRepoCandidates + submodules + links {
         let dir = root.child(path.trimmingSuffix("/"))
         guard treeRoot.encloses(dir), hasGit(dir) else { continue }
         if repos[dir] == nil {
