@@ -49,6 +49,7 @@ struct DemoSettings: Equatable {
     options.decorationBold = decorationBold
     options.decorationItalic = decorationItalic
     options.hiddenDecorations = hideMainDecoration ? ["main"] : []
+    options.scrollIndicatorHideDelay = 5
     options.colors =
       useSingleColor
       ? StatusColors(all: singleColor)

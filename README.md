@@ -105,6 +105,7 @@ let tree = FileTree(root: root, options: options)
 | `decorationBold` / `decorationItalic` | `false` / `true` | Pill weight and slant. |
 | `hiddenDecorations` | `[]` | Pill text never drawn, matched exactly: `["main"]`. |
 | `decorationColors` | `[:]` | Per-text pill color, matched exactly: `["main": .green]`. |
+| `scrollIndicatorHideDelay` | `nil` | `nil`: system scrollers. Seconds: the scrollers are hidden and a thin position indicator shows while scrolling, fading this long after the last scroll. It can't be dragged. |
 
 ### `StatusColors`
 
