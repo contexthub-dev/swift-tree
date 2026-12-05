@@ -181,3 +181,14 @@ import Testing
     #expect(tree.badges == [link: "link"])
   }
 }
+
+@MainActor
+@Test func decorationSettingsReachTheOptions() {
+  var settings = DemoSettings()
+  settings.decorationMode = .gitBranch
+  settings.decorationBold = true
+  settings.hideMainDecoration = true
+  let options = settings.options
+  #expect(options.decorationMode == .gitBranch && options.decorationBold)
+  #expect(options.decorationFontFamily == nil && options.hiddenDecorations == ["main"])
+}

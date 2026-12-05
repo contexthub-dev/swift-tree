@@ -39,8 +39,9 @@ public final class FileTree {
   }
   private var followed: Set<URL> = []
 
-  /// Short text drawn after a row's name (and branch label), e.g. "mirror". Keys in any URL
-  /// spelling (normalized to the tree's on set). Changes apply live.
+  /// Short text drawn after a row's name (and branch label), e.g. "mirror", when
+  /// `decorationMode` is `.symlink`. Keys in any URL spelling (normalized to the tree's on
+  /// set). Changes apply live.
   public var badges: [URL: String] {
     get { badgeMap }
     set {
@@ -186,8 +187,20 @@ public final class FileTree {
   }
 
   /// The branch (or short SHA when detached) of a repo-root folder, when `showBranchNames` is on.
+  /// Nil in `.gitBranch` decoration mode, where the pill shows the branch instead.
   public func branch(of url: URL) -> String? {
-    options.showBranchNames ? git.branches[url] : nil
+    options.showBranchNames && options.decorationMode != .gitBranch ? git.branches[url] : nil
+  }
+
+  /// The pill text for a row under `decorationMode`; nil for none, or text in `hiddenDecorations`.
+  public func decoration(of url: URL) -> String? {
+    let text: String? =
+      switch options.decorationMode {
+      case .none: nil
+      case .symlink: badges[url]
+      case .gitBranch: git.branches[url]
+      }
+    return text.flatMap { options.hiddenDecorations.contains($0) ? nil : $0 }
   }
 
   /// The deepest repo holding `url`.

@@ -187,12 +187,19 @@ private struct FileTreeRow<RightClickMenu: View, InlineEditor: View>: View {
               .foregroundStyle(.secondary)
               .padding(.leading, metrics.indent / 2)
           }
-          if let badge = tree.badges[node.url] {
-            Text(badge)
-              .font(tree.options.font(size: metrics.branchFontSize))
-              .foregroundStyle(.secondary)
+          if let text = tree.decoration(of: node.url) {
+            let options = tree.options
+            let color = options.decorationColor(for: text)
+            Text(text)
+              .font(
+                options.decorationFontFamily.map { .custom($0, size: metrics.branchFontSize) }
+                  ?? options.font(size: metrics.branchFontSize)
+              )
+              .bold(options.decorationBold)
+              .italic(options.decorationItalic)
+              .foregroundStyle(color)
               .padding(.horizontal, metrics.indent / 4)
-              .background(Capsule().fill(.secondary.opacity(0.15)))
+              .background(Capsule().fill(color.opacity(0.15)))
               .padding(.leading, metrics.indent / 2)
           }
         }

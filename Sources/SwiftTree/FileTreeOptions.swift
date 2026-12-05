@@ -35,5 +35,25 @@ public struct FileTreeOptions: Sendable {
   /// `.gitStatus`: changed entries (modified, staged, untracked, deleted; folders by their
   /// rolled-up status) before untouched ones, re-sorted on every status refresh.
   public var sortOrder = SortOrder.alphabetical
+  /// Which text the pill after a row's name shows: `.symlink` the host's `FileTree.badges`,
+  /// `.gitBranch` each repo root's branch (or short SHA), which then replaces the plain
+  /// branch label so it shows once.
+  public enum DecorationMode: Sendable { case none, symlink, gitBranch }
+  public var decorationMode = DecorationMode.symlink
+  /// Pill text color; the capsule is filled with it at 15% opacity.
+  public var decorationColor = Color(red: 0x37 / 255, green: 0x7B / 255, blue: 0xF7 / 255)
+  /// Font family of the pill; nil uses `fontFamily`.
+  public var decorationFontFamily: String?
+  public var decorationBold = false
+  public var decorationItalic = true
+  /// Pill text that is never drawn, matched exactly: `["main"]`.
+  public var hiddenDecorations: Set<String> = []
+  /// Per-text pill color, matched exactly: `["main": .green]`. Others use `decorationColor`.
+  public var decorationColors: [String: Color] = [:]
   public init() {}
+
+  /// The override for `text`, else `decorationColor`.
+  func decorationColor(for text: String) -> Color {
+    decorationColors[text] ?? decorationColor
+  }
 }

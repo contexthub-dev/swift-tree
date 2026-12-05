@@ -99,6 +99,12 @@ let tree = FileTree(root: root, options: options)
 | `colors` | `StatusColors.zed` | Text color per git status (see below). |
 | `useDevIcons` | `true` | devicon glyphs on file rows. Unmapped files, folders and symlinks keep their SF Symbol. |
 | `sortOrder` | `.alphabetical` | Folders before files, by name. `.gitStatus` lists changed entries (modified, staged, untracked, deleted; folders by what's inside) before untouched ones, each group in that same order, and re-sorts on every status refresh. |
+| `decorationMode` | `.symlink` | Text of the pill after a row's name: `.none`, `.symlink` (the host's `badges`) or `.gitBranch` (see [Decorations](#decorations)). |
+| `decorationColor` | `#377BF7` | Pill text color; the capsule is filled with it at 15% opacity. |
+| `decorationFontFamily` | `nil` | Pill font family; `nil` uses `fontFamily`. |
+| `decorationBold` / `decorationItalic` | `false` / `true` | Pill weight and slant. |
+| `hiddenDecorations` | `[]` | Pill text never drawn, matched exactly: `["main"]`. |
+| `decorationColors` | `[:]` | Per-text pill color, matched exactly: `["main": .green]`. |
 
 ### `StatusColors`
 
@@ -140,7 +146,7 @@ FileTree(root: URL,
 | `reveal(url)` | Open every folder above `url`, select it, and scroll its row to the middle if it's off screen. Other folders keep their state. A hidden file opens its folders but scrolls nothing. Made while no view is on screen, it applies when one appears. |
 | `pause()` / `await resume()` | Stop and restart following file changes (see [Watching](#watching)). |
 | `followedSymlinks` | Symlinks to open as folders (see [Following symlinked folders](#following-symlinked-folders)). |
-| `badges` | `[URL: String]`: short text drawn in a capsule after a row's name and branch label. Keys in any URL spelling. |
+| `badges` | `[URL: String]`: short text drawn in a pill after a row's name and branch label, in `.symlink` decoration mode. Keys in any URL spelling. |
 
 ### Following symlinked folders
 
@@ -164,6 +170,23 @@ tree.badges = Dictionary(uniqueKeysWithValues: links.map { ($0, "mirror") })
   expands one level and stops. A broken link or a link to a file stays a leaf.
 - Both properties can change at any time. Removing a link turns it back into a leaf and closes what
   was open beneath it.
+
+### Decorations
+
+The pill after a row's name shows one of three things, picked by `options.decorationMode`:
+
+- `.symlink` (default): the host's `badges` text, e.g. "mirror" on followed links.
+- `.gitBranch`: every repo root's branch, or short SHA when detached. It replaces the plain
+  `showBranchNames` label on that row, so the branch shows once. Nothing with `detectGit` off.
+- `.none`: no pill. `showBranchNames` still draws plain labels.
+
+Overrides match the pill text exactly, in any mode:
+
+```swift
+options.decorationMode = .gitBranch
+options.hiddenDecorations = ["master"]          // no pill on master
+options.decorationColors = ["main": .green]     // main in green; others in decorationColor
+```
 
 ### `FSEventsWatcher`
 

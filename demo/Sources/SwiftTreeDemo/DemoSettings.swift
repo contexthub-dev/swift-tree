@@ -22,6 +22,13 @@ struct DemoSettings: Equatable {
   var deleted = StatusColors.zed.deleted
   var ignored = StatusColors.zed.ignored
   var latency: TimeInterval = 0.3
+  var decorationMode = FileTreeOptions.DecorationMode.symlink
+  var decorationColor = FileTreeOptions().decorationColor
+  /// Empty: the tree's font family.
+  var decorationFontFamily = ""
+  var decorationBold = false
+  var decorationItalic = true
+  var hideMainDecoration = false
 
   var isLatencyValid: Bool { (0.05...5.0).contains(latency) }
 
@@ -36,6 +43,12 @@ struct DemoSettings: Equatable {
     options.fontSize = fontSize
     options.fontFamily = fontFamily.isEmpty ? nil : fontFamily
     options.useDevIcons = useDevIcons
+    options.decorationMode = decorationMode
+    options.decorationColor = decorationColor
+    options.decorationFontFamily = decorationFontFamily.isEmpty ? nil : decorationFontFamily
+    options.decorationBold = decorationBold
+    options.decorationItalic = decorationItalic
+    options.hiddenDecorations = hideMainDecoration ? ["main"] : []
     options.colors =
       useSingleColor
       ? StatusColors(all: singleColor)
