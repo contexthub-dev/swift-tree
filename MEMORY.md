@@ -89,3 +89,6 @@ Repo-specific facts. One per line, terse.
   `.environment(\.colorScheme)`, scoped to the tree. Never `.preferredColorScheme` in the library:
   that changes the host's window. Default dark changed 0.1.0's follow-the-system look.
 - (0.8.0) Decorations: pill text comes from `FileTree.decoration(of:)` (mode → badge / `git.branches` / nil, then `hiddenDecorations`), so modes are unit-tested without rendering; the view only styles. `.gitBranch` makes `branch(of:)` nil so the branch shows once. Overrides key on pill text, not branches, so they also cover badges like "mirror".
+- (0.9.0) `FileTree.options` is a settable `var` (sol-app themes swap explorer colors on the dark/light
+  toggle). The view reads `tree.options` each draw, so display fields apply live; the git engine, lister
+  and devicons capture theirs at init — keep it that way rather than rebuilding them on set.
