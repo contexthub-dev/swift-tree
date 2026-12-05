@@ -26,6 +26,19 @@ public final class FileTree {
   /// it. Kept while no view is on screen, so it applies when one appears.
   var revealTarget: URL?
 
+  /// Symlinks to follow as folders, in any URL spelling (normalized to the tree's on set).
+  /// A listed link that doesn't point at a folder stays a leaf. Entries under a followed
+  /// link keep the link's path. Changes apply live.
+  public var followedSymlinks: Set<URL> {
+    get { followed }
+    set {
+      let old = followed
+      followed = Set(newValue.map(Self.spelled))
+      followedChanged(from: old)
+    }
+  }
+  private var followed: Set<URL> = []
+
   private var expanded: Set<URL>
   /// Loaded folder contents, unfiltered. Filled lazily by `children(of:)`, which
   /// the view calls while drawing, so the cache itself is not observed (a write
@@ -71,7 +84,7 @@ public final class FileTree {
     devIcons: DevIcons? = nil,
     onError: @escaping @MainActor (FileTreeError) -> Void = { _ in }
   ) {
-    self.root = URL(filePath: root.standardizedFileURL.path, directoryHint: .notDirectory)
+    self.root = Self.spelled(root)
     self.options = options
     self.showHiddenFiles = options.showHiddenFiles
     self.theme = options.theme
@@ -299,14 +312,37 @@ public final class FileTree {
     if let engine { Task { await engine.filesChanged(paths) } }
     let changed = paths.filter { !$0.pathComponents.contains(".git") }
     let folders = Set(changed + changed.map(\.parent)).filter { listings[$0] != nil }
-    for folder in folders {
-      if let nodes = try? lister(folder) {
-        listings[folder] = nodes
-      } else {
-        forget(folder)
-      }
-    }
+    for folder in folders { relist(folder) }
     if !folders.isEmpty { listingVersion += 1 }
+  }
+
+  /// Re-reads a loaded folder, or forgets it if it can no longer be read.
+  private func relist(_ folder: URL) {
+    if let nodes = try? lister(folder) {
+      listings[folder] = follow(nodes)
+    } else {
+      forget(folder)
+    }
+  }
+
+  /// Followed symlinks that point at a folder become folders; the rest are left as listed.
+  private func follow(_ nodes: [TreeNode]) -> [TreeNode] {
+    guard nodes.contains(where: { $0.isSymlink && followed.contains($0.url) }) else { return nodes }
+    return nodes.map { node in
+      guard node.isSymlink, followed.contains(node.url) else { return node }
+      return TreeNode(
+        url: node.url, name: node.name, isDirectory: isFolder(node.url), isSymlink: true)
+    }.sortedForListing()
+  }
+
+  /// A removed link forgets what was loaded through it; every changed link's parent is
+  /// re-read so the row flips between leaf and folder.
+  private func followedChanged(from old: Set<URL>) {
+    let changed = followed.symmetricDifference(old)
+    guard !changed.isEmpty else { return }
+    for link in old.subtracting(followed) { forget(link) }
+    for parent in Set(changed.map(\.parent)) where listings[parent] != nil { relist(parent) }
+    listingVersion += 1
   }
 
   /// Drops a vanished folder and everything cached beneath it, so a folder
@@ -331,6 +367,11 @@ public final class FileTree {
       && isDirectory.boolValue
   }
 
+  /// The tree's one URL spelling: standardized, no trailing slash.
+  static func spelled(_ url: URL) -> URL {
+    URL(filePath: url.standardizedFileURL.path, directoryHint: .notDirectory)
+  }
+
   private static func realPath(_ path: String) -> String? {
     guard let resolved = realpath(path, nil) else { return nil }
     defer { free(resolved) }
@@ -340,7 +381,7 @@ public final class FileTree {
   /// ponytail: an unreadable folder lists as empty. Surface it through onError
   /// if a host needs to tell "empty" from "permission denied".
   private func load(_ url: URL) -> [TreeNode] {
-    let nodes = (try? lister(url)) ?? []
+    let nodes = follow((try? lister(url)) ?? [])
     listings[url] = nodes
     return nodes
   }
