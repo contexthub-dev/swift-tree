@@ -50,6 +50,12 @@ Repo-specific facts. One per line, terse.
   `listings`. Reading `status(of:)` there makes `git` an observed dependency, so each status publish
   re-sorts with no cache invalidation. Sorting inside `load` would go stale on the next refresh.
 
+- (0.7.0) Followed symlinks: `FileTree.follow(_:)` runs after EVERY lister call (`load`, `relist`), turning a listed link to a folder into `isDirectory: true, isSymlink: true` and re-sorting. `Directory.list` stays policy-free.
+- (0.7.0) `spellings` (real path prefix → tree spelling) replaced `resolvedRoot`: the root's realpath plus each followed link's realpath. `localized` takes the longest prefix, root wins ties. The single tree watch is `[root] + targets`, rebuilt in `followedChanged`.
+- (0.7.0) git lists a symlink as `! name`, never `name/`, so links never become nested candidates on their own. The engine adds followed links to `load`'s candidate list; `discover` walks up from the link path, so the repo registers in link spelling. A link in a root that is no repo registers itself (`refreshFollowed`).
+- `resolvingSymlinksInPath()` STRIPS `/private` (gives `/var/…`), unlike `realpath(3)`. Tests that compare against FSEvents paths must use `realpath`.
+- `FakeWatcher.watched` holds the engine's git-dir watches too; pick the tree's watch by `first == root`.
+
 ## Testing seams
 - `FileTree(root:options:watcher:lister:git:onError:)` is the internal init: inject
   `FakeWatcher` (per-subscription `emit`), a fake `GitRunner`, or a counting lister.

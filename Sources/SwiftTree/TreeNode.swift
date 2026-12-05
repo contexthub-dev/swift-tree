@@ -29,10 +29,17 @@ enum Directory {
           isDirectory: !isSymlink && (values?.isDirectory ?? false),
           isSymlink: isSymlink)
       }
-      .sorted { a, b in
-        if a.isDirectory != b.isDirectory { return a.isDirectory }
-        return a.name.caseInsensitiveCompare(b.name) == .orderedAscending
-      }
+      .sortedForListing()
+  }
+}
+
+extension [TreeNode] {
+  /// Folders before files, each group by name ignoring case.
+  func sortedForListing() -> [TreeNode] {
+    sorted { a, b in
+      if a.isDirectory != b.isDirectory { return a.isDirectory }
+      return a.name.caseInsensitiveCompare(b.name) == .orderedAscending
+    }
   }
 }
 

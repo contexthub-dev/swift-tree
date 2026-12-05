@@ -96,6 +96,19 @@ final class DemoModel {
     }
   }
 
+  /// Top-level entries of `root` that are symlinks to folders.
+  static func symlinkedFolders(in root: URL) -> Set<URL> {
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+    return Set(
+      names.map { root.appending(path: $0) }.filter { url in
+        var isDirectory: ObjCBool = false
+        let isLink =
+          (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
+        return isLink && FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+          && isDirectory.boolValue
+      })
+  }
+
   func append(_ line: String) {
     log.append(line)
     log.removeFirst(max(0, log.count - 200))
@@ -110,6 +123,10 @@ final class DemoModel {
       root: root, options: applied.options, watcher: FSEventsWatcher(latency: applied.latency),
       onError: { [weak self] in self?.lastError = ($0, .now) })
     self.tree = tree
+    // Follow and badge the root's symlinked folders, the way a workspace host would.
+    let links = Self.symlinkedFolders(in: root)
+    tree.followedSymlinks = links
+    tree.badges = Dictionary(uniqueKeysWithValues: links.map { ($0, "link") })
     // With git off, register succeeds but never calls back.
     guard applied.detectGit else { return }
     subscription = try? tree.register(path: tree.root) { [weak self] statuses in

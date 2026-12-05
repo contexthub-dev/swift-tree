@@ -23,7 +23,7 @@ callbacks on the right.
 ## Install
 
 ```swift
-.package(url: "https://github.com/contexthub-dev/swift-tree.git", from: "0.5.0")
+.package(url: "https://github.com/contexthub-dev/swift-tree.git", from: "0.7.0")
 ```
 
 and add `"SwiftTree"` to your target's dependencies.
@@ -139,6 +139,31 @@ FileTree(root: URL,
 | `setExpanded(url, Bool)` | Open or close a folder. The root starts open. |
 | `reveal(url)` | Open every folder above `url`, select it, and scroll its row to the middle if it's off screen. Other folders keep their state. A hidden file opens its folders but scrolls nothing. Made while no view is on screen, it applies when one appears. |
 | `pause()` / `await resume()` | Stop and restart following file changes (see [Watching](#watching)). |
+| `followedSymlinks` | Symlinks to open as folders (see [Following symlinked folders](#following-symlinked-folders)). |
+| `badges` | `[URL: String]`: short text drawn in a capsule after a row's name and branch label. Keys in any URL spelling. |
+
+### Following symlinked folders
+
+A symlink is a leaf by default and is never followed. List the links you want opened as folders:
+
+```swift
+// An rfleet-style workspace: repos symlinked into a shared mirror.
+let links: Set<URL> = [workspace.appending(path: "api"), workspace.appending(path: "web")]
+tree.followedSymlinks = links
+tree.badges = Dictionary(uniqueKeysWithValues: links.map { ($0, "mirror") })
+```
+
+- A listed link that points at a folder lists, expands and sorts like a folder. Everything under it
+  keeps the link's path (`children(of:)`, `selection`, `info(for:)`, `status(of:)`, `reveal`,
+  `snapshot`, `register`), never the target's.
+- A followed link to a repo is a nested repo: status colors, folder rollup, branch label and the
+  `.gitStatus` sort work as for a real subfolder, even when the parent repo gitignores the link.
+- The tree watches each target's real path, so changes made through the mirror path, by any process,
+  show up under the link.
+- Symlinks inside a target aren't followed unless their own URL is listed, so a link to an ancestor
+  expands one level and stops. A broken link or a link to a file stays a leaf.
+- Both properties can change at any time. Removing a link turns it back into a leaf and closes what
+  was open beneath it.
 
 ### `FSEventsWatcher`
 

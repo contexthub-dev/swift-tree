@@ -26,6 +26,30 @@ public final class FileTree {
   /// it. Kept while no view is on screen, so it applies when one appears.
   var revealTarget: URL?
 
+  /// Symlinks to follow as folders, in any URL spelling (normalized to the tree's on set).
+  /// A listed link that doesn't point at a folder stays a leaf. Entries under a followed
+  /// link keep the link's path. Changes apply live.
+  public var followedSymlinks: Set<URL> {
+    get { followed }
+    set {
+      let old = followed
+      followed = Set(newValue.map(Self.spelled))
+      followedChanged(from: old)
+    }
+  }
+  private var followed: Set<URL> = []
+
+  /// Short text drawn after a row's name (and branch label), e.g. "mirror". Keys in any URL
+  /// spelling (normalized to the tree's on set). Changes apply live.
+  public var badges: [URL: String] {
+    get { badgeMap }
+    set {
+      badgeMap = Dictionary(
+        newValue.map { (Self.spelled($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+    }
+  }
+  private var badgeMap: [URL: String] = [:]
+
   private var expanded: Set<URL>
   /// Loaded folder contents, unfiltered. Filled lazily by `children(of:)`, which
   /// the view calls while drawing, so the cache itself is not observed (a write
@@ -38,9 +62,9 @@ public final class FileTree {
   @ObservationIgnored let devIcons: DevIcons?
   @ObservationIgnored private let watcher: any FileWatching
   @ObservationIgnored private var treeWatch: WatchToken?
-  /// FSEvents reports resolved paths (`/private/var/…`); the tree keeps the
-  /// caller's spelling (`/var/…`). Nil when the two agree.
-  @ObservationIgnored private let resolvedRoot: String?
+  /// FSEvents reports resolved paths (`/private/var/…`, a followed link's target); the tree
+  /// keeps its own spelling (`/var/…`, the link path). Real path prefix → tree spelling.
+  @ObservationIgnored private var spellings: [(real: String, spelled: URL)] = []
 
   /// Last state the engine published. Rows read it; a click never waits on git.
   private var git = GitState()
@@ -71,7 +95,7 @@ public final class FileTree {
     devIcons: DevIcons? = nil,
     onError: @escaping @MainActor (FileTreeError) -> Void = { _ in }
   ) {
-    self.root = URL(filePath: root.standardizedFileURL.path, directoryHint: .notDirectory)
+    self.root = Self.spelled(root)
     self.options = options
     self.showHiddenFiles = options.showHiddenFiles
     self.theme = options.theme
@@ -80,8 +104,6 @@ public final class FileTree {
     self.expanded = [self.root]
     if let devIcons, !devIcons.isAvailable { onError(.devIconsUnavailable) }
     self.devIcons = devIcons?.isAvailable == true ? devIcons : nil
-    let resolved = Self.realPath(self.root.path)
-    self.resolvedRoot = resolved == self.root.path ? nil : resolved
     startWatching()
     guard options.detectGit else { return }
     let engine = GitStatusEngine(
@@ -282,8 +304,18 @@ public final class FileTree {
     await engine?.refreshAll()
   }
 
+  /// One watch over the root and every followed link's real target, whose events
+  /// `localized` maps back to link paths.
   private func startWatching() {
-    treeWatch = watcher.watch([root]) { [weak self] batch in
+    spellings = [(root.path, root)]
+    if let real = Self.realPath(root.path), real != root.path { spellings.append((real, root)) }
+    var targets: [URL] = []
+    for link in followed.sorted(by: { $0.path < $1.path }) {
+      guard let real = Self.realPath(link.path) else { continue }
+      spellings.append((real, link))
+      targets.append(URL(filePath: real))
+    }
+    treeWatch = watcher.watch([root] + targets) { [weak self] batch in
       Task { @MainActor in self?.apply(batch) }
     }
   }
@@ -299,14 +331,40 @@ public final class FileTree {
     if let engine { Task { await engine.filesChanged(paths) } }
     let changed = paths.filter { !$0.pathComponents.contains(".git") }
     let folders = Set(changed + changed.map(\.parent)).filter { listings[$0] != nil }
-    for folder in folders {
-      if let nodes = try? lister(folder) {
-        listings[folder] = nodes
-      } else {
-        forget(folder)
-      }
-    }
+    for folder in folders { relist(folder) }
     if !folders.isEmpty { listingVersion += 1 }
+  }
+
+  /// Re-reads a loaded folder, or forgets it if it can no longer be read.
+  private func relist(_ folder: URL) {
+    if let nodes = try? lister(folder) {
+      listings[folder] = follow(nodes)
+    } else {
+      forget(folder)
+    }
+  }
+
+  /// Followed symlinks that point at a folder become folders; the rest are left as listed.
+  private func follow(_ nodes: [TreeNode]) -> [TreeNode] {
+    guard nodes.contains(where: { $0.isSymlink && followed.contains($0.url) }) else { return nodes }
+    return nodes.map { node in
+      guard node.isSymlink, followed.contains(node.url) else { return node }
+      return TreeNode(
+        url: node.url, name: node.name, isDirectory: isFolder(node.url), isSymlink: true)
+    }.sortedForListing()
+  }
+
+  /// A removed link forgets what was loaded through it; every changed link's parent is
+  /// re-read so the row flips between leaf and folder.
+  private func followedChanged(from old: Set<URL>) {
+    let changed = followed.symmetricDifference(old)
+    guard !changed.isEmpty else { return }
+    for link in old.subtracting(followed) { forget(link) }
+    for parent in Set(changed.map(\.parent)) where listings[parent] != nil { relist(parent) }
+    listingVersion += 1
+    if !isPaused { startWatching() }
+    // ponytail: rapid successive changes may reach the engine out of order; serialize if hosts flip the set often.
+    if let engine { Task { [followed] in await engine.setFollowed(followed) } }
   }
 
   /// Drops a vanished folder and everything cached beneath it, so a folder
@@ -316,19 +374,27 @@ public final class FileTree {
     expanded = expanded.filter { !folder.encloses($0) || $0 == root }
   }
 
-  /// Maps an event path into the root's spelling; nil if it's outside the root.
+  /// Maps an event path into the tree's spelling by its longest known real prefix (the
+  /// root's on a tie); nil if it's under none of them.
   private func localized(_ url: URL) -> URL? {
-    for base in [root.path, resolvedRoot].compactMap({ $0 }) {
-      if url.path == base { return root }
-      if url.path.hasPrefix(base + "/") { return root.child(url.path.dropFirst(base.count + 1)) }
+    var best: (real: String, spelled: URL)?
+    for entry in spellings where url.path == entry.real || url.path.hasPrefix(entry.real + "/") {
+      if entry.real.count > best?.real.count ?? -1 { best = entry }
     }
-    return nil
+    guard let best else { return nil }
+    return url.path == best.real
+      ? best.spelled : best.spelled.child(url.path.dropFirst(best.real.count + 1))
   }
 
   private func isFolder(_ url: URL) -> Bool {
     var isDirectory: ObjCBool = false
     return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
       && isDirectory.boolValue
+  }
+
+  /// The tree's one URL spelling: standardized, no trailing slash.
+  static func spelled(_ url: URL) -> URL {
+    URL(filePath: url.standardizedFileURL.path, directoryHint: .notDirectory)
   }
 
   private static func realPath(_ path: String) -> String? {
@@ -340,7 +406,7 @@ public final class FileTree {
   /// ponytail: an unreadable folder lists as empty. Surface it through onError
   /// if a host needs to tell "empty" from "permission denied".
   private func load(_ url: URL) -> [TreeNode] {
-    let nodes = (try? lister(url)) ?? []
+    let nodes = follow((try? lister(url)) ?? [])
     listings[url] = nodes
     return nodes
   }

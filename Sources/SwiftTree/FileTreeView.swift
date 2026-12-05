@@ -187,6 +187,14 @@ private struct FileTreeRow<RightClickMenu: View, InlineEditor: View>: View {
               .foregroundStyle(.secondary)
               .padding(.leading, metrics.indent / 2)
           }
+          if let badge = tree.badges[node.url] {
+            Text(badge)
+              .font(tree.options.font(size: metrics.branchFontSize))
+              .foregroundStyle(.secondary)
+              .padding(.horizontal, metrics.indent / 4)
+              .background(Capsule().fill(.secondary.opacity(0.15)))
+              .padding(.leading, metrics.indent / 2)
+          }
         }
       }
     }
