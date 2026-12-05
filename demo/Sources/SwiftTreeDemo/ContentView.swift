@@ -170,6 +170,18 @@ struct SettingsForm: View {
         }
         Button("Reset colors") { model.draft.resetColors() }
       }
+      Section("Decoration") {
+        Picker("Mode", selection: $model.draft.decorationMode) {
+          Text("None").tag(FileTreeOptions.DecorationMode.none)
+          Text("Symlink").tag(FileTreeOptions.DecorationMode.symlink)
+          Text("Git branch").tag(FileTreeOptions.DecorationMode.gitBranch)
+        }
+        ColorPicker("Color", selection: $model.draft.decorationColor)
+        TextField("Font family", text: $model.draft.decorationFontFamily, prompt: Text("Tree font"))
+        Toggle("Bold", isOn: $model.draft.decorationBold)
+        Toggle("Italic", isOn: $model.draft.decorationItalic)
+        Toggle("Hide main", isOn: $model.draft.hideMainDecoration)
+      }
       Section("Watcher") {
         TextField("Latency (s)", value: $model.draft.latency, format: .number)
         if !model.draft.isLatencyValid {

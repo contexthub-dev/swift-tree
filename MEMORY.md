@@ -88,3 +88,4 @@ Repo-specific facts. One per line, terse.
 - `options.theme` (a SwiftUI `ColorScheme`, default `.dark`) is applied by `FileTreeView` via
   `.environment(\.colorScheme)`, scoped to the tree. Never `.preferredColorScheme` in the library:
   that changes the host's window. Default dark changed 0.1.0's follow-the-system look.
+- (0.8.0) Decorations: pill text comes from `FileTree.decoration(of:)` (mode → badge / `git.branches` / nil, then `hiddenDecorations`), so modes are unit-tested without rendering; the view only styles. `.gitBranch` makes `branch(of:)` nil so the branch shows once. Overrides key on pill text, not branches, so they also cover badges like "mirror".
