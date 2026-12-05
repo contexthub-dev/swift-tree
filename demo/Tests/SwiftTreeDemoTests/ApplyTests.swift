@@ -161,3 +161,23 @@ import Testing
     #expect(FileManager.default.fileExists(atPath: dir.appending(path: "b.txt").path))
   }
 }
+
+@MainActor struct SymlinkFollowTests {
+  @Test func openFollowsAndBadgesTopLevelSymlinkedFolders() throws {
+    let base = FileManager.default.temporaryDirectory.appending(path: "demo-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: base) }
+    let root = base.appending(path: "root")
+    try FileManager.default.createDirectory(
+      at: base.appending(path: "target"), withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    try FileManager.default.createSymbolicLink(
+      at: root.appending(path: "link"), withDestinationURL: base.appending(path: "target"))
+
+    let model = DemoModel()
+    model.open(root)
+    let tree = try #require(model.tree)
+    let link = URL(filePath: root.appending(path: "link").path)
+    #expect(tree.followedSymlinks == [link])
+    #expect(tree.badges == [link: "link"])
+  }
+}

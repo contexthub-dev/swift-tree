@@ -123,3 +123,18 @@ struct FollowSymlinkTests {
     #expect(tree.visibleRows().count < 20)
   }
 }
+
+@MainActor
+struct BadgeTests {
+  @Test func badgesNormalizeAndClearLive() {
+    let tree = FileTree(
+      root: URL(filePath: "/r"), options: .init(), watcher: FakeWatcher(), lister: { _ in [] })
+    #expect(tree.badges.isEmpty)
+
+    tree.badges = [URL(filePath: "/r/./repo/", directoryHint: .isDirectory): "mirror"]
+    #expect(tree.badges == [URL(filePath: "/r/repo"): "mirror"])
+
+    tree.badges = [:]
+    #expect(tree.badges[URL(filePath: "/r/repo")] == nil)
+  }
+}

@@ -39,6 +39,17 @@ public final class FileTree {
   }
   private var followed: Set<URL> = []
 
+  /// Short text drawn after a row's name (and branch label), e.g. "mirror". Keys in any URL
+  /// spelling (normalized to the tree's on set). Changes apply live.
+  public var badges: [URL: String] {
+    get { badgeMap }
+    set {
+      badgeMap = Dictionary(
+        newValue.map { (Self.spelled($0.key), $0.value) }, uniquingKeysWith: { first, _ in first })
+    }
+  }
+  private var badgeMap: [URL: String] = [:]
+
   private var expanded: Set<URL>
   /// Loaded folder contents, unfiltered. Filled lazily by `children(of:)`, which
   /// the view calls while drawing, so the cache itself is not observed (a write
