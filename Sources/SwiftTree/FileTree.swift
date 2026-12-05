@@ -51,9 +51,9 @@ public final class FileTree {
   @ObservationIgnored let devIcons: DevIcons?
   @ObservationIgnored private let watcher: any FileWatching
   @ObservationIgnored private var treeWatch: WatchToken?
-  /// FSEvents reports resolved paths (`/private/var/…`); the tree keeps the
-  /// caller's spelling (`/var/…`). Nil when the two agree.
-  @ObservationIgnored private let resolvedRoot: String?
+  /// FSEvents reports resolved paths (`/private/var/…`, a followed link's target); the tree
+  /// keeps its own spelling (`/var/…`, the link path). Real path prefix → tree spelling.
+  @ObservationIgnored private var spellings: [(real: String, spelled: URL)] = []
 
   /// Last state the engine published. Rows read it; a click never waits on git.
   private var git = GitState()
@@ -93,8 +93,6 @@ public final class FileTree {
     self.expanded = [self.root]
     if let devIcons, !devIcons.isAvailable { onError(.devIconsUnavailable) }
     self.devIcons = devIcons?.isAvailable == true ? devIcons : nil
-    let resolved = Self.realPath(self.root.path)
-    self.resolvedRoot = resolved == self.root.path ? nil : resolved
     startWatching()
     guard options.detectGit else { return }
     let engine = GitStatusEngine(
@@ -295,8 +293,18 @@ public final class FileTree {
     await engine?.refreshAll()
   }
 
+  /// One watch over the root and every followed link's real target, whose events
+  /// `localized` maps back to link paths.
   private func startWatching() {
-    treeWatch = watcher.watch([root]) { [weak self] batch in
+    spellings = [(root.path, root)]
+    if let real = Self.realPath(root.path), real != root.path { spellings.append((real, root)) }
+    var targets: [URL] = []
+    for link in followed.sorted(by: { $0.path < $1.path }) {
+      guard let real = Self.realPath(link.path) else { continue }
+      spellings.append((real, link))
+      targets.append(URL(filePath: real))
+    }
+    treeWatch = watcher.watch([root] + targets) { [weak self] batch in
       Task { @MainActor in self?.apply(batch) }
     }
   }
@@ -343,6 +351,7 @@ public final class FileTree {
     for link in old.subtracting(followed) { forget(link) }
     for parent in Set(changed.map(\.parent)) where listings[parent] != nil { relist(parent) }
     listingVersion += 1
+    if !isPaused { startWatching() }
     // ponytail: rapid successive changes may reach the engine out of order; serialize if hosts flip the set often.
     if let engine { Task { [followed] in await engine.setFollowed(followed) } }
   }
@@ -354,13 +363,16 @@ public final class FileTree {
     expanded = expanded.filter { !folder.encloses($0) || $0 == root }
   }
 
-  /// Maps an event path into the root's spelling; nil if it's outside the root.
+  /// Maps an event path into the tree's spelling by its longest known real prefix (the
+  /// root's on a tie); nil if it's under none of them.
   private func localized(_ url: URL) -> URL? {
-    for base in [root.path, resolvedRoot].compactMap({ $0 }) {
-      if url.path == base { return root }
-      if url.path.hasPrefix(base + "/") { return root.child(url.path.dropFirst(base.count + 1)) }
+    var best: (real: String, spelled: URL)?
+    for entry in spellings where url.path == entry.real || url.path.hasPrefix(entry.real + "/") {
+      if entry.real.count > best?.real.count ?? -1 { best = entry }
     }
-    return nil
+    guard let best else { return nil }
+    return url.path == best.real
+      ? best.spelled : best.spelled.child(url.path.dropFirst(best.real.count + 1))
   }
 
   private func isFolder(_ url: URL) -> Bool {
